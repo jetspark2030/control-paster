@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Plaster – Mosaic Autoclave</title>
+  <style>
+    :root {
+      --bg-deep: #1d1712;
+      --bg-warm: #2c2219;
+      --stone: #d8c7ab;
+      --plaster: #e9dec7;
+      --terracotta: #b85d3b;
+      --ochre: #c89236;
+      --gold: #e5b95c;
+      --gold-dim: #8c6a2a;
+      --sage: #5d8a66;
+      --sage-bright: #7eb888;
+      --crimson: #b93c34;
+      --ink: #1e1610;
+      --panel: rgba(29, 22, 16, 0.88);
+      --border: rgba(229, 185, 92, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #3d2f22 0%, #1d1712 65%, #120e0b 100%);
+      color: var(--plaster);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Top HUD */
+    #hud {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: linear-gradient(180deg, rgba(18, 14, 10, 0.92) 0%, rgba(18, 14, 10, 0.0) 100%);
+      pointer-events: none;
+      gap: 16px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .title-badge {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .title-badge h1 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 2px;
+      color: var(--gold);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .title-badge span {
+      font-size: 12px;
+      color: var(--stone);
+      opacity: 0.9;
+    }
+
+    .meter-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      min-width: 170px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--stone);
+      margin-bottom: 4px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.08s linear, background-color 0.15s ease;
+    }
+
+    .btn-small {
+      background: var(--panel);
+      color: var(--gold);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-family: inherit;
+      font-size: 12px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+    }
+
+    .btn-small:hover {
+      background: rgba(229, 185, 92, 0.18);
+    }
+
+    /* Guided banner for Level 1 */
+    #guide-banner {
+      position: relative;
+      z-index: 10;
+      align-self: center;
+      margin-top: 2px;
+      background: rgba(29, 22, 16, 0.9);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      color: var(--plaster);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      max-width: 90%;
+      text-align: center;
+      transition: opacity 0.25s ease;
+    }
+
+    #guide-banner strong {
+      color: var(--gold);
+    }
+
+    /* Bottom Controls */
+    #controls {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .tray-selector {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tray-tab {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--stone);
+      border: 1px solid rgba(229, 185, 92, 0.25);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      transition: all 0.15s ease;
+    }
+
+    .tray-tab.active {
+      background: rgba(229, 185, 92, 0.22);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 12px rgba(229, 185, 92, 0.25);
+    }
+
+    .tray-tab.done {
+      border-color: var(--sage-bright);
+      color: var(--sage-bright);
+    }
+
+    .divider {
+      width: 1px;
+      height: 30px;
+      background: rgba(229, 185, 92, 0.25);
+    }
+
+    .valve-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 128px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.06s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+
+    .valve-btn:active, .valve-btn.held {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .valve-btn.vent {
+      background: linear-gradient(180deg, #4b3a2e, #2f231a);
+      color: var(--stone);
+    }
+
+    .valve-btn.vent.held {
+      background: linear-gradient(180deg, #5d6e7a, #37444e);
+      box-shadow: 0 0 14px rgba(126, 178, 214, 0.35);
+      color: #fff;
+    }
+
+    .valve-btn.pump {
+      background: linear-gradient(180deg, #7c4c23, #4a2a11);
+      color: var(--gold);
+      border-color: var(--gold-dim);
+    }
+
+    .valve-btn.pump.held {
+      background: linear-gradient(180deg, #c89236, #7d5218);
+      box-shadow: 0 0 14px rgba(229, 185, 92, 0.45);
+      color: #fff;
+    }
+
+    .valve-btn .main-lbl {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+    }
+
+    .valve-btn .sub-lbl {
+      font-size: 10px;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .damp-chip {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(126, 184, 136, 0.4);
+      background: rgba(93, 138, 102, 0.16);
+      color: var(--sage-bright);
+      letter-spacing: 0.5px;
+      text-align: center;
+      min-width: 118px;
+    }
+
+    .damp-chip.dry {
+      border-color: rgba(185, 60, 52, 0.5);
+      background: rgba(185, 60, 52, 0.18);
+      color: #f08a82;
+    }
+
+    /* Overlay Screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 21, 15, 0.72), rgba(12, 9, 7, 0.92));
+      backdrop-filter: blur(3px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      max-width: 560px;
+      width: 92%;
+      background: linear-gradient(180deg, rgba(44, 34, 25, 0.96), rgba(26, 20, 14, 0.98));
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .card .eyebrow {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 30px;
+      letter-spacing: 1.5px;
+      color: var(--plaster);
+    }
+
+    .card p {
+      color: var(--stone);
+      line-height: 1.55;
+      font-size: 14.5px;
+      margin: 0 0 18px;
+    }
+
+    .pill-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .pill {
+      font-size: 12px;
+      color: var(--gold);
+      border: 1px solid var(--border);
+      background: rgba(229, 185, 92, 0.08);
+      border-radius: 999px;
+      padding: 5px 12px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #d8a443, #9e6c1f);
+      color: #1c140c;
+      border: 1px solid #f0ca75;
+      border-radius: 8px;
+      padding: 11px 26px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(200, 146, 54, 0.35);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--stone);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 20px;
+      font-family: inherit;
+      font-size: 13px;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--plaster);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .stat-box .val {
+      font-size: 20px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .stat-box .lbl {
+      font-size: 11px;
+      color: var(--stone);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="scene"></canvas>
+
+    <div id="hud">
+      <div class="hud-group">
+        <div class="title-badge">
+          <h1>Control Plaster – Mosaic Autoclave</h1>
+          <span id="level-subtitle">Level 1 · The Focus</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="meter-card">
+          <div class="meter-label">
+            <span>Lime Plaster Heat</span>
+            <span id="heat-pct">0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="heat-bar" class="meter-fill" style="background: #c89236;"></div>
+          </div>
+        </div>
+
+        <div class="meter-card">
+          <div class="meter-label">
+            <span>Sentry Alert</span>
+            <span id="alert-pct">0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="alert-bar" class="meter-fill" style="background: #7eb888;"></div>
+          </div>
+        </div>
+
+        <button id="lvl1-btn" class="btn-small" title="Jump to Level 1">Lvl 1</button>
+        <button id="lvl2-btn" class="btn-small" title="Jump to Level 2">Lvl 2</button>
+        <button id="mute-btn" class="btn-small" title="Toggle Audio">Sound: On</button>
+        <button id="restart-btn" class="btn-small" title="Restart Stage">Restart</button>
+      </div>
+    </div>
+
+    <div id="guide-banner">
+      <strong>Level 1 · The Focus:</strong> Select a tray and hold <strong>Pressurize (↑)</strong> to bring the needle into the gold Safe Band.
+    </div>
+
+    <div id="controls">
+      <div id="tray-tabs" class="tray-selector"></div>
+      <div class="divider"></div>
+      <button id="vent-btn" class="valve-btn vent">
+        <span class="main-lbl">▼ Vent Valve</span>
+        <span class="sub-lbl">Hold ↓ / S / Q</span>
+      </button>
+      <button id="pump-btn" class="valve-btn pump">
+        <span class="main-lbl">▲ Pressurize</span>
+        <span class="sub-lbl">Hold ↑ / W / E</span>
+      </button>
+      <div class="divider"></div>
+      <div id="plaster-chip" class="damp-chip">Lime: Damp · Quiet</div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="overlay">
+      <div class="card">
+        <div class="eyebrow">Renaissance Dome Scaffolds</div>
+        <h2>Control Plaster<br/>Mosaic Autoclave</h2>
+        <p>
+          Balance the plaster-mosaic autoclave network to sterilize sealed trays within safe pressure bands.
+          Time every valve adjustment around the <strong>drying lime plaster</strong> and avoid waking
+          <strong>sound-sensitive sentries</strong> patrolling the central walkway.
+        </p>
+        <div class="pill-row">
+          <span class="pill">1 / 2 / 3 · Select Tray</span>
+          <span class="pill">↑ / W · Pressurize</span>
+          <span class="pill">↓ / S · Vent</span>
+          <span class="pill">Damp Lime = Quieter</span>
+        </div>
+        <div class="cta-row">
+          <button id="start-btn" class="btn-primary">Level 1: The Focus</button>
+          <button id="start-lvl2-btn" class="btn-secondary">Level 2: Split Lanes</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End / Win Overlay -->
+    <div id="result-overlay" class="overlay hidden">
+      <div class="card">
+        <div id="result-eyebrow" class="eyebrow">Stage Complete</div>
+        <h2 id="result-title">Trays Sterilized</h2>
+        <p id="result-desc"></p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="stat-time" class="val">0s</div>
+            <div class="lbl">Time</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-heat" class="val">0%</div>
+            <div class="lbl">Peak Heat</div>
+          </div>
+          <div class="stat-box">
+            <div id="stat-alert" class="val">0%</div>
+            <div class="lbl">Peak Alert</div>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button id="next-btn" class="btn-primary">Next Stage</button>
+          <button id="retry-btn" class="btn-secondary">Replay Stage</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+
+      const ui = {
+        subtitle: document.getElementById('level-subtitle'),
+        heatBar: document.getElementById('heat-bar'),
+        heatPct: document.getElementById('heat-pct'),
+        alertBar: document.getElementById('alert-bar'),
+        alertPct: document.getElementById('alert-pct'),
+        guide: document.getElementById('guide-banner'),
+        trayTabs: document.getElementById('tray-tabs'),
+        ventBtn: document.getElementById('vent-btn'),
+        pumpBtn: document.getElementById('pump-btn'),
+        plasterChip: document.getElementById('plaster-chip'),
+        titleOverlay: document.getElementById('title-overlay'),
+        resultOverlay: document.getElementById('result-overlay'),
+        resultEyebrow: document.getElementById('result-eyebrow'),
+        resultTitle: document.getElementById('result-title'),
+        resultDesc: document.getElementById('result-desc'),
+        statTime: document.getElementById('stat-time'),
+        statHeat: document.getElementById('stat-heat'),
+        statAlert: document.getElementById('stat-alert'),
+        startBtn: document.getElementById('start-btn'),
+        startLvl2Btn: document.getElementById('start-lvl2-btn'),
+        lvl1Btn: document.getElementById('lvl1-btn'),
+        lvl2Btn: document.getElementById('lvl2-btn'),
+        nextBtn: document.getElementById('next-btn'),
+        retryBtn: document.getElementById('retry-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        muteBtn: document.getElementById('mute-btn'),
+      };
+
+      // Subtle procedural Web Audio
+      let audioCtx = null;
+      let muted = false;
+      let lastHissTime = 0;
+
+      function ensureAudio() {
+        if (muted) return;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playValveSound(type, intensity = 0.4) {
+        if (muted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        if (now - lastHissTime < 0.11) return;
+        lastHissTime = now;
+
+        const dur = 0.09;
+        const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+        const buf = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = type === 'pump' ? 'bandpass' : 'highpass';
+        filter.frequency.value = type === 'pump' ? 520 : 1400;
+        filter.Q.value = type === 'pump' ? 2.2 : 1.0;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.05 * intensity, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        src.start(now);
+      }
+
+      function playChime(freq = 523.25, dur = 0.35) {
+        if (muted || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      // Two distinct playable levels
+      const LEVELS = [
+        {
+          id: 1,
+          name: 'The Focus',
+          subtitle: 'Level 1 · The Focus (Guided Starter)',
+          guided: true,
+          splitLanes: false,
+          heatRate: 1.05,         // lime plaster drying speed (% per sec)
+          driftRate: 1.8,         // gentle pressure decay
+          alertDecay: 16,
+          plasterCycle: 8.5,      // seconds per damp/dry cycle
+          sentries: [
+            { x: 0.22, dir: 1, speed: 0.11, radius: 0.18 },
+          ],
+          trays: [
+            { label: 'Tray A', lane: 'single', pressure: 18, safeMin: 48, safeMax: 74, sterRate: 13 },
+            { label: 'Tray B', lane: 'single', pressure: 22, safeMin: 52, safeMax: 78, sterRate: 13 },
+          ],
+          winText: 'You sterilized both sealed trays across the calm scaffold section without waking the sentry or overheating the lime plaster.',
+        },
+        {
+          id: 2,
+          name: 'Focus · Split Lanes',
+          subtitle: 'Level 2 · Focus (Dual-Target Split Lanes)',
+          guided: false,
+          splitLanes: true,
+          heatRate: 1.75,         // tighter drying lime plaster timing
+          driftRate: 3.3,
+          alertDecay: 11,
+          plasterCycle: 6.4,
+          sentries: [
+            { x: 0.20, dir: 1, speed: 0.18, radius: 0.16 },
+            { x: 0.80, dir: -1, speed: 0.15, radius: 0.16 },
+          ],
+          trays: [
+            { label: 'Upper A', lane: 'upper', pressure: 18, safeMin: 54, safeMax: 74, sterRate: 12 },
+            { label: 'Upper B', lane: 'upper', pressure: 84, safeMin: 44, safeMax: 64, sterRate: 12 },
+            { label: 'Lower A', lane: 'lower', pressure: 16, safeMin: 58, safeMax: 78, sterRate: 12 },
+            { label: 'Lower B', lane: 'lower', pressure: 86, safeMin: 40, safeMax: 60, sterRate: 12 },
+          ],
+          winText: 'Dual-target mastery! Both split lanes were sterilized in time without waking either sentry on the central walkway.',
+        },
+      ];
+
+      // Custom game state variables
+      let mode = 'title'; // title | playing | win | fail
+      let levelIndex = 0;
+      let level = LEVELS[0];
+      let trays = [];
+      let sentries = [];
+      let selectedTray = 0;
+      let heat = 0;
+      let alertLevel = 0;
+      let peakHeat = 0;
+      let peakAlert = 0;
+      let elapsed = 0;
+      let ripples = [];
+      let steam = [];
+      let collisions = 0;
+      let lastCollisionFlash = 0;
+      let input = { pump: false, vent: false };
+      let lastTime = 0;
+
+      // Resize canvas cleanly
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function buildTrayTabs() {
+        ui.trayTabs.innerHTML = '';
+        trays.forEach((t, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'tray-tab' + (idx === selectedTray ? ' active' : '') + (t.done ? ' done' : '');
+          btn.textContent = `${idx + 1} · ${t.label}`;
+          btn.addEventListener('click', () => {
+            ensureAudio();
+            selectTray(idx);
+          });
+          ui.trayTabs.appendChild(btn);
+        });
+      }
+
+      function selectTray(idx) {
+        if (idx < 0 || idx >= trays.length) return;
+        selectedTray = idx;
+        updateTrayTabClasses();
+      }
+
+      function updateTrayTabClasses() {
+        Array.from(ui.trayTabs.children).forEach((el, idx) => {
+          el.classList.toggle('active', idx === selectedTray);
+          el.classList.toggle('done', trays[idx].done);
+        });
+      }
+
+      function startLevel(idx) {
+        levelIndex = idx;
+        level = LEVELS[levelIndex];
+        trays = level.trays.map((t, i) => ({
+          ...t,
+          index: i,
+          sterilized: 0,
+          done: false,
+          inBand: false,
+          valvePulse: 0,
+        }));
+        sentries = level.sentries.map((s) => ({ ...s, alertGlow: 0 }));
+        selectedTray = 0;
+        heat = 0;
+        alertLevel = 0;
+        peakHeat = 0;
+        peakAlert = 0;
+        elapsed = 0;
+        collisions = 0;
+        lastCollisionFlash = 0;
+        ripples = [];
+        steam = [];
+        input.pump = false;
+        input.vent = false;
+        mode = 'playing';
+
+        ui.subtitle.textContent = level.subtitle;
+        ui.titleOverlay.classList.add('hidden');
+        ui.resultOverlay.classList.add('hidden');
+        buildTrayTabs();
+        updateGuide();
+      }
+
+      function finishStage(won, reason) {
+        mode = won ? 'win' : 'fail';
+        input.pump = false;
+        input.vent = false;
+        ui.pumpBtn.classList.remove('held');
+        ui.ventBtn.classList.remove('held');
+
+        ui.statTime.textContent = `${Math.round(elapsed)}s`;
+        ui.statHeat.textContent = `${Math.round(peakHeat)}%`;
+        ui.statAlert.textContent = `${Math.round(peakAlert)}%`;
+
+        if (won) {
+          playChime(659.25, 0.45);
+          ui.resultEyebrow.textContent = `${level.name} · Sterilized`;
+          ui.resultTitle.textContent = levelIndex === LEVELS.length - 1 ? 'Network Mastered!' : 'Stage Complete';
+          ui.resultDesc.textContent = level.winText;
+          ui.nextBtn.style.display = levelIndex < LEVELS.length - 1 ? 'inline-block' : 'none';
+          ui.retryBtn.textContent = 'Replay Stage';
+        } else {
+          playChime(220, 0.4);
+          ui.resultEyebrow.textContent = `${level.name} · Interrupted`;
+          ui.resultTitle.textContent = reason === 'heat' ? 'Lime Plaster Overheated' : 'Sentry Awakened';
+          ui.resultDesc.textContent = reason === 'heat'
+            ? 'The drying lime plaster reached critical heat before all sealed trays finished sterilizing. Keep valves active inside the safe pressure bands.'
+            : 'Valve noise carried too close to the patrolling sentry on the central walkway. Pause adjustments when the sentry nears your tray or time them during the Damp Lime window.';
+          ui.nextBtn.style.display = 'none';
+          ui.retryBtn.textContent = 'Try Again';
+        }
+
+        ui.resultOverlay.classList.remove('hidden');
+      }
+
+      function getPlasterState() {
+        const wave = Math.sin((elapsed * Math.PI * 2) / level.plasterCycle);
+        const isDamp = wave >= -0.1;
+        return { isDamp, wave };
+      }
+
+      function getWalkwayY(h) {
+        return level.splitLanes ? h * 0.51 : h * 0.75;
+      }
+
+      function getTrayPos(i, w, h) {
+        const t = trays[i];
+        if (level.splitLanes && t) {
+          const isUpper = t.lane === 'upper';
+          const laneTrays = trays.filter(tr => tr.lane === t.lane);
+          const localIdx = laneTrays.indexOf(t);
+          const margin = Math.max(150, w * 0.24);
+          const x = localIdx === 0 ? margin : w - margin;
+          const y = isUpper ? h * 0.29 : h * 0.70;
+          return { x, y };
+        }
+        const count = trays.length;
+        const margin = Math.max(110, w * 0.14);
+        const span = w - margin * 2;
+        const x = count === 1 ? w / 2 : margin + (span * i) / (count - 1);
+        const y = h * 0.41;
+        return { x, y };
+      }
+
+      function updateGuide() {
+        if (!level.guided) {
+          ui.guide.innerHTML = `<strong>${level.name}:</strong> Sterilize all ${trays.length} sealed trays before lime plaster hits 100% heat.`;
+          return;
+        }
+        const active = trays[selectedTray];
+        const allDone = trays.every(t => t.done);
+        if (allDone) return;
+
+        if (active.done) {
+          const nextIdx = trays.findIndex(t => !t.done);
+          ui.guide.innerHTML = `<strong>Great!</strong> ${active.label} is sterilized. Press <strong>${nextIdx + 1}</strong> (or click it) to switch to ${trays[nextIdx].label}.`;
+        } else if (active.pressure < active.safeMin) {
+          ui.guide.innerHTML = `<strong>Step 1:</strong> Hold <strong>▲ Pressurize (↑ / W)</strong> until ${active.label}'s needle enters the <strong>gold Safe Band</strong>.`;
+        } else if (active.pressure > active.safeMax) {
+          ui.guide.innerHTML = `<strong>Too High!</strong> Hold <strong>▼ Vent Valve (↓ / S)</strong> to bring ${active.label} back into the <strong>gold Safe Band</strong>.`;
+        } else {
+          ui.guide.innerHTML = `<strong>In Safe Band!</strong> Hold steady while ${active.label} sterilizes. Pause if the <strong>sentry</strong> walks underneath.`;
+        }
+      }
+
+      function spawnRipple(x, y, maxR, color) {
+        ripples.push({ x, y, r: 10, maxR, alpha: 0.7, color });
+      }
+
+      function spawnSteam(x, y, dir = -1) {
+        for (let i = 0; i < 2; i++) {
+          steam.push({
+            x: x + (Math.random() - 0.5) * 18,
+            y,
+            vx: (Math.random() - 0.5) * 18,
+            vy: dir * (28 + Math.random() * 24),
+            r: 5 + Math.random() * 6,
+            alpha: 0.55,
+          });
+        }
+      }
+
+      function update(dt) {
+        if (mode !== 'playing') return;
+
+        elapsed += dt;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const plaster = getPlasterState();
+
+        // Update plaster chip
+        if (plaster.isDamp) {
+          ui.plasterChip.textContent = 'Lime: Damp · Quiet';
+          ui.plasterChip.classList.remove('dry');
+        } else {
+          ui.plasterChip.textContent = 'Lime: Drying · Loud';
+          ui.plasterChip.classList.add('dry');
+        }
+
+        // Move sentries along central walkway
+        sentries.forEach(s => {
+          s.x += s.dir * s.speed * dt;
+          if (s.x > 0.86) { s.x = 0.86; s.dir = -1; }
+          if (s.x < 0.14) { s.x = 0.14; s.dir = 1; }
+          s.alertGlow = Math.max(0, s.alertGlow - dt * 2.5);
+        });
+        lastCollisionFlash = Math.max(0, lastCollisionFlash - dt * 3);
+
+        // Update trays
+        let adjustingNoise = 0;
+        let activeTrayPos = getTrayPos(selectedTray, w, h);
+
+        trays.forEach((t, idx) => {
+          if (t.done) {
+            t.valvePulse = Math.max(0, t.valvePulse - dt * 2);
+            return;
+          }
+
+          // Gentle ambient drift
+          const driftDir = (idx % 2 === 0) ? -1 : 0.75;
+          t.pressure += driftDir * level.driftRate * dt * (plaster.isDamp ? 0.75 : 1.15);
+
+          // Player valve input on selected tray
+          if (idx === selectedTray) {
+            if (input.pump) {
+              t.pressure += 29 * dt;
+              t.valvePulse = 1;
+              adjustingNoise = plaster.isDamp ? 0.55 : 1.15;
+              if (Math.random() < dt * 7) {
+                spawnRipple(activeTrayPos.x, activeTrayPos.y, 120 * adjustingNoise, plaster.isDamp ? '#e5b95c' : '#e06c58');
+                spawnSteam(activeTrayPos.x, activeTrayPos.y - 44, -1);
+                playValveSound('pump', adjustingNoise);
+              }
+            } else if (input.vent) {
+              t.pressure -= 29 * dt;
+              t.valvePulse = 1;
+              adjustingNoise = plaster.isDamp ? 0.48 : 1.05;
+              if (Math.random() < dt * 7) {
+                spawnRipple(activeTrayPos.x, activeTrayPos.y, 110 * adjustingNoise, '#8ec2e2');
+                spawnSteam(activeTrayPos.x, activeTrayPos.y - 44, -1.2);
+                playValveSound('vent', adjustingNoise);
+              }
+            } else {
+              t.valvePulse = Math.max(0, t.valvePulse - dt * 3);
+            }
+          }
+
+          t.pressure = Math.max(0, Math.min(100, t.pressure));
+          t.inBand = t.pressure >= t.safeMin && t.pressure <= t.safeMax;
+
+          if (t.inBand) {
+            t.sterilized = Math.min(100, t.sterilized + t.sterRate * dt);
+            if (t.sterilized >= 100) {
+              t.done = true;
+              playChime(523.25 + idx * 65, 0.32);
+              updateTrayTabClasses();
+            }
+          }
+        });
+
+        // Sprite collision check: sound ripple sprites vs sentry hearing circles
+        const walkY = getWalkwayY(h);
+        let anyCollision = false;
+        ripples.forEach(r => {
+          sentries.forEach(s => {
+            const sx = s.x * w;
+            const sy = walkY - 20;
+            const hearR = s.radius * w;
+            const d = Math.hypot(r.x - sx, r.y - sy);
+            if (d < r.r + hearR && !r.hitSentries?.has(s)) {
+              if (!r.hitSentries) r.hitSentries = new Set();
+              r.hitSentries.add(s);
+              anyCollision = true;
+              collisions++;
+              s.alertGlow = 1;
+              lastCollisionFlash = 1;
+              const gain = (plaster.isDamp ? 7.5 : 15.5) * (1 - Math.min(0.6, d / (r.maxR + hearR)));
+              alertLevel = Math.min(100, alertLevel + gain);
+            }
+          });
+        });
+
+        if (!anyCollision) {
+          alertLevel = Math.max(0, alertLevel - level.alertDecay * dt);
+        }
+
+        // Drying lime plaster heat climbs faster when plaster is dry or trays are outside safe band
+        const notDoneInBand = trays.filter(t => !t.done && t.inBand).length;
+        const activeFactor = notDoneInBand > 0 ? 0.72 : 1.15;
+        const dryFactor = plaster.isDamp ? 0.8 : 1.25;
+        heat = Math.min(100, heat + level.heatRate * activeFactor * dryFactor * dt);
+
+        peakHeat = Math.max(peakHeat, heat);
+        peakAlert = Math.max(peakAlert, alertLevel);
+
+        // Update HUD meters
+        ui.heatBar.style.width = `${heat}%`;
+        ui.heatPct.textContent = `${Math.round(heat)}%`;
+        ui.heatBar.style.background = heat > 75 ? '#c84a3d' : heat > 50 ? '#d98c36' : '#c89236';
+
+        ui.alertBar.style.width = `${alertLevel}%`;
+        ui.alertPct.textContent = `${Math.round(alertLevel)}%`;
+        ui.alertBar.style.background = alertLevel > 70 ? '#d44c42' : alertLevel > 40 ? '#e5b95c' : '#7eb888';
+
+        // Update particles
+        ripples.forEach(r => {
+          r.r += 160 * dt;
+          r.alpha -= 0.9 * dt;
+        });
+        ripples = ripples.filter(r => r.alpha > 0 && r.r < r.maxR);
+
+        steam.forEach(s => {
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.r += 10 * dt;
+          s.alpha -= 0.65 * dt;
+        });
+        steam = steam.filter(s => s.alpha > 0);
+
+        updateGuide();
+
+        // Check win / lose
+        if (trays.every(t => t.done)) {
+          finishStage(true);
+        } else if (heat >= 100) {
+          finishStage(false, 'heat');
+        } else if (alertLevel >= 100) {
+          finishStage(false, 'sentry');
+        }
+      }
+
+      // Drawing helpers
+      function drawBackground(w, h) {
+        // Warm Renaissance dome interior gradient
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.22, 40, w * 0.5, h * 0.45, Math.max(w, h) * 0.78);
+        grad.addColorStop(0, '#4d3a28');
+        grad.addColorStop(0.55, '#2b2117');
+        grad.addColorStop(1, '#140f0b');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Coffered dome ribs
+        ctx.save();
+        ctx.strokeStyle = 'rgba(229, 185, 92, 0.08)';
+        ctx.lineWidth = 2;
+        const cx = w * 0.5;
+        const cy = h * 0.95;
+        for (let i = 0; i < 9; i++) {
+          const rx = w * (0.28 + i * 0.08);
+          const ry = h * (0.35 + i * 0.09);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Vertical ribs
+        for (let a = -3; a <= 3; a++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + a * 30, h * 0.04);
+          ctx.quadraticCurveTo(cx + a * (w * 0.16), h * 0.38, cx + a * (w * 0.22), h * 0.92);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Subtle lime plaster tint pulse
+        const plaster = getPlasterState();
+        if (!plaster.isDamp && mode === 'playing') {
+          ctx.fillStyle = 'rgba(184, 93, 59, 0.06)';
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Scaffold beams & pipes
+        if (level.splitLanes) {
+          // Upper lane beam & pipe
+          const uY = h * 0.29;
+          ctx.fillStyle = '#3c2a1d';
+          ctx.fillRect(0, uY + 62, w, 12);
+          ctx.strokeStyle = '#8c6a2a';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(Math.max(150, w * 0.24), uY);
+          ctx.lineTo(w - Math.max(150, w * 0.24), uY);
+          ctx.stroke();
+
+          // Lower lane beam & pipe
+          const lY = h * 0.70;
+          ctx.fillStyle = '#3c2a1d';
+          ctx.fillRect(0, lY + 62, w, 12);
+          ctx.strokeStyle = '#8c6a2a';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(Math.max(150, w * 0.24), lY);
+          ctx.lineTo(w - Math.max(150, w * 0.24), lY);
+          ctx.stroke();
+        } else {
+          // Upper scaffold beam holding autoclave network
+          const beamY = h * 0.41 + 66;
+          ctx.fillStyle = '#3c2a1d';
+          ctx.fillRect(0, beamY, w, 14);
+          ctx.fillStyle = '#5c412c';
+          ctx.fillRect(0, beamY, w, 4);
+          ctx.strokeStyle = '#1f150e';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0, beamY, w, 14);
+
+          // Central pipe linking all autoclave trays
+          if (trays.length > 1) {
+            const first = getTrayPos(0, w, h);
+            const last = getTrayPos(trays.length - 1, w, h);
+            ctx.strokeStyle = '#8c6a2a';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(first.x, first.y);
+            ctx.lineTo(last.x, last.y);
+            ctx.stroke();
+            ctx.strokeStyle = '#e5b95c';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(first.x, first.y - 2);
+            ctx.lineTo(last.x, last.y - 2);
+            ctx.stroke();
+          }
+        }
+
+        // Central walkway (lower deck in L1, middle lane in L2)
+        const walkY = getWalkwayY(h);
+        ctx.fillStyle = '#2e2219';
+        ctx.fillRect(0, walkY, w, 24);
+        ctx.fillStyle = '#5a4332';
+        ctx.fillRect(0, walkY, w, 5);
+        // Subtle collision flash on walkway
+        if (lastCollisionFlash > 0) {
+          ctx.fillStyle = `rgba(212, 76, 66, ${lastCollisionFlash * 0.22})`;
+          ctx.fillRect(0, walkY - 4, w, 32);
+        }
+        // Wooden balustrade posts
+        ctx.strokeStyle = 'rgba(92, 65, 44, 0.45)';
+        ctx.lineWidth = 3;
+        const postTop = level.splitLanes ? h * 0.29 + 74 : h * 0.41 + 80;
+        const postBot = level.splitLanes ? h * 0.70 + 62 : walkY;
+        for (let x = 40; x < w; x += 90) {
+          ctx.beginPath();
+          ctx.moveTo(x, postTop);
+          ctx.lineTo(x, postBot);
+          ctx.stroke();
+        }
+      }
+
+      function drawTray(t, w, h) {
+        const { x, y } = getTrayPos(t.index, w, h);
+        const isSel = t.index === selectedTray;
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Selection halo
+        if (isSel && mode === 'playing') {
+          ctx.beginPath();
+          ctx.arc(0, 0, 74, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(229, 185, 92, 0.11)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(229, 185, 92, 0.65)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Mosaic chamber backing plate
+        ctx.beginPath();
+        ctx.arc(0, 0, 62, 0, Math.PI * 2);
+        ctx.fillStyle = t.done ? '#233628' : '#2a2018';
+        ctx.fill();
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = t.done ? '#7eb888' : (t.inBand ? '#e5b95c' : '#735732');
+        ctx.stroke();
+
+        // Gauge arc background
+        const startA = Math.PI * 0.78;
+        const endA = Math.PI * 2.22;
+        const sweep = endA - startA;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, startA, endA);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Safe pressure band arc
+        const safeStart = startA + sweep * (t.safeMin / 100);
+        const safeEnd = startA + sweep * (t.safeMax / 100);
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, safeStart, safeEnd);
+        ctx.strokeStyle = t.inBand ? '#7eb888' : '#e5b95c';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'butt';
+        ctx.stroke();
+
+        // Needle
+        const needleA = startA + sweep * (t.pressure / 100);
+        ctx.save();
+        ctx.rotate(needleA);
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(44, 0);
+        ctx.strokeStyle = t.inBand ? '#b8f0c0' : '#f4e8ce';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+
+        // Center brass cap
+        ctx.beginPath();
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#e5b95c';
+        ctx.fill();
+
+        // Label above
+        ctx.fillStyle = t.done ? '#7eb888' : (isSel ? '#e5b95c' : '#d8c7ab');
+        ctx.font = 'bold 13px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(t.label + (t.done ? ' ✓' : ''), 0, -76);
+
+        // Pressure numeric readout inside bottom of dial
+        ctx.fillStyle = '#e9dec7';
+        ctx.font = 'bold 13px Georgia, serif';
+        ctx.fillText(`${Math.round(t.pressure)}`, 0, 27);
+
+        // Sterilization bar below tray
+        const bw = 96;
+        const bh = 8;
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(-bw / 2, 72, bw, bh);
+        ctx.fillStyle = t.done ? '#7eb888' : (t.inBand ? '#92d19c' : '#a8833e');
+        ctx.fillRect(-bw / 2, 72, (bw * t.sterilized) / 100, bh);
+        ctx.strokeStyle = 'rgba(229,185,92,0.4)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-bw / 2, 72, bw, bh);
+
+        ctx.fillStyle = '#d8c7ab';
+        ctx.font = '11px Georgia, serif';
+        ctx.fillText(t.done ? 'STERILIZED' : `${Math.round(t.sterilized)}% STERILE`, 0, 94);
+
+        ctx.restore();
+      }
+
+      function drawSentry(w, h) {
+        const sy = getWalkwayY(h);
+        sentries.forEach((s, idx) => {
+          const sx = s.x * w;
+          const radiusPx = s.radius * w;
+
+          // Hearing radius arc on walkway
+          ctx.save();
+          const rGrad = ctx.createRadialGradient(sx, sy - 20, 8, sx, sy - 20, radiusPx);
+          const hot = alertLevel > 55 || s.alertGlow > 0.2;
+          const alertColor = hot ? '185, 60, 52' : '229, 185, 92';
+          rGrad.addColorStop(0, `rgba(${alertColor}, ${hot ? 0.30 : 0.20})`);
+          rGrad.addColorStop(1, `rgba(${alertColor}, 0.0)`);
+          ctx.fillStyle = rGrad;
+          ctx.beginPath();
+          ctx.arc(sx, sy - 20, radiusPx, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sentry cloak & lantern silhouette
+          ctx.translate(sx, sy);
+          ctx.scale(s.dir, 1);
+
+          // Cloak
+          ctx.fillStyle = '#18120e';
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.lineTo(-9, -46);
+          ctx.lineTo(10, -46);
+          ctx.lineTo(15, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Head / hood
+          ctx.beginPath();
+          ctx.arc(0, -54, 9, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Lantern glow
+          const lx = 18;
+          const ly = -30;
+          const lGrad = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
+          lGrad.addColorStop(0, hot ? 'rgba(255, 110, 80, 0.92)' : 'rgba(255, 220, 130, 0.85)');
+          lGrad.addColorStop(1, 'rgba(255, 180, 70, 0)');
+          ctx.fillStyle = lGrad;
+          ctx.beginPath();
+          ctx.arc(lx, ly, 36, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = hot ? '#ff7c66' : '#f5d27b';
+          ctx.fillRect(lx - 3, ly - 5, 6, 9);
+
+          ctx.restore();
+
+          // Label
+          ctx.fillStyle = hot ? '#f08a82' : 'rgba(216, 199, 171, 0.78)';
+          ctx.font = '11px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(sentries.length > 1 ? `Sentry ${idx + 1}` : 'Sound-Sensitive Sentry', sx, sy + 20);
+        });
+      }
+
+      function render() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        drawBackground(w, h);
+
+        // Sound ripples
+        ripples.forEach(r => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = Math.max(0, r.alpha);
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Autoclave trays
+        trays.forEach(t => drawTray(t, w, h));
+
+        // Steam particles
+        steam.forEach(s => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(240, 232, 214, ${Math.max(0, s.alpha)})`;
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Patrolling sentry
+        drawSentry(w, h);
+      }
+
+      function loop(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Click directly on canvas trays to select them
+      canvas.addEventListener('pointerdown', (e) => {
+        if (mode !== 'playing') return;
+        ensureAudio();
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        trays.forEach((t, idx) => {
+          const pos = getTrayPos(idx, rect.width, rect.height);
+          const d = Math.hypot(mx - pos.x, my - pos.y);
+          if (d < 68) selectTray(idx);
+        });
+      });
+
+      // Valve buttons
+      function bindHoldButton(btn, key) {
+        const down = (e) => {
+          e.preventDefault();
+          ensureAudio();
+          input[key] = true;
+          btn.classList.add('held');
+        };
+        const up = () => {
+          input[key] = false;
+          btn.classList.remove('held');
+        };
+        btn.addEventListener('pointerdown', down);
+        window.addEventListener('pointerup', up);
+        btn.addEventListener('pointerleave', up);
+        btn.addEventListener('pointercancel', up);
+      }
+      bindHoldButton(ui.pumpBtn, 'pump');
+      bindHoldButton(ui.ventBtn, 'vent');
+
+      // Keyboard controls
+      window.addEventListener('keydown', (e) => {
+        if (mode !== 'playing') return;
+        ensureAudio();
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'e' || e.key === 'E') {
+          input.pump = true;
+          ui.pumpBtn.classList.add('held');
+        }
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' || e.key === 'q' || e.key === 'Q') {
+          input.vent = true;
+          ui.ventBtn.classList.add('held');
+        }
+        if (e.key >= '1' && e.key <= '4') {
+          selectTray(parseInt(e.key, 10) - 1);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'e' || e.key === 'E') {
+          input.pump = false;
+          ui.pumpBtn.classList.remove('held');
+        }
+        if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' || e.key === 'q' || e.key === 'Q') {
+          input.vent = false;
+          ui.ventBtn.classList.remove('held');
+        }
+      });
+
+      // Buttons
+      ui.startBtn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(0);
+      });
+      ui.startLvl2Btn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(1);
+      });
+      ui.lvl1Btn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(0);
+      });
+      ui.lvl2Btn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(1);
+      });
+      ui.nextBtn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(Math.min(LEVELS.length - 1, levelIndex + 1));
+      });
+      ui.retryBtn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(levelIndex);
+      });
+      ui.restartBtn.addEventListener('click', () => {
+        ensureAudio();
+        startLevel(levelIndex);
+      });
+      ui.muteBtn.addEventListener('click', () => {
+        muted = !muted;
+        ui.muteBtn.textContent = muted ? 'Sound: Off' : 'Sound: On';
+      });
+
+      // Initialize preview scene
+      trays = LEVELS[0].trays.map((t, i) => ({ ...t, index: i, sterilized: 0, done: false, inBand: false, valvePulse: 0 }));
+      sentries = LEVELS[0].sentries.map((s) => ({ ...s, alertGlow: 0 }));
+      buildTrayTabs();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
